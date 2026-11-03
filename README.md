@@ -1,3 +1,4 @@
+
 # HueTone ML Backend — Setup & Training Guide
 
 ## Three-Layer ML Pipeline
@@ -188,3 +189,5 @@ backend_ml/
         ├── images/
         └── masks/
 ```
+
+# HueTone
