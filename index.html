@@ -1,0 +1,978 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HueTone — Personal Color Analysis</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,600;1,300&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --gold: #C9A84C;
+    --gold-light: #E8D5A0;
+    --cream: #FAF7F2;
+    --dark: #1A1612;
+    --mid: #2E2924;
+    --muted: #8A7F72;
+    --border: rgba(201,168,76,0.2);
+    --border-soft: rgba(26,22,18,0.08);
+    --radius: 16px;
+    --font-display: 'Cormorant Garamond', Georgia, serif;
+    --font-body: 'DM Sans', system-ui, sans-serif;
+  }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    background: var(--cream);
+    color: var(--dark);
+    font-family: var(--font-body);
+    font-size: 15px;
+    line-height: 1.65;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* ── Background texture ── */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      radial-gradient(ellipse 80% 50% at 20% 10%, rgba(201,168,76,0.07) 0%, transparent 60%),
+      radial-gradient(ellipse 60% 40% at 80% 80%, rgba(201,168,76,0.05) 0%, transparent 60%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .container { max-width: 1000px; margin: 0 auto; padding: 0 24px; position: relative; z-index: 1; }
+
+  /* ── Header ── */
+  header {
+    text-align: center;
+    padding: 64px 24px 48px;
+  }
+
+  .logo-mark {
+    display: inline-block;
+    width: 48px; height: 48px;
+    border: 1.5px solid var(--gold);
+    border-radius: 50%;
+    margin-bottom: 20px;
+    position: relative;
+  }
+  .logo-mark::after {
+    content: '';
+    position: absolute;
+    inset: 6px;
+    border-radius: 50%;
+    background: var(--gold);
+    opacity: 0.25;
+  }
+
+  header h1 {
+    font-family: var(--font-display);
+    font-size: clamp(2.2rem, 5vw, 3.4rem);
+    font-weight: 300;
+    letter-spacing: 0.04em;
+    color: var(--dark);
+    line-height: 1.15;
+  }
+  header h1 em { font-style: italic; color: var(--gold); }
+
+  header p {
+    margin-top: 14px;
+    font-size: 14px;
+    font-weight: 300;
+    color: var(--muted);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .gold-divider {
+    width: 60px; height: 1px;
+    background: linear-gradient(90deg, transparent, var(--gold), transparent);
+    margin: 24px auto 0;
+  }
+
+  /* ── Upload Card ── */
+  .upload-card {
+    background: white;
+    border: 1px solid var(--border-soft);
+    border-radius: var(--radius);
+    padding: 40px;
+    margin-bottom: 32px;
+    box-shadow: 0 4px 40px rgba(0,0,0,0.04);
+  }
+
+  .upload-area {
+    border: 1.5px dashed var(--border);
+    border-radius: 12px;
+    padding: 48px 24px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.25s;
+    background: var(--cream);
+    position: relative;
+  }
+  .upload-area:hover { border-color: var(--gold); background: #FBF9F4; }
+  .upload-area.drag-over { border-color: var(--gold); background: rgba(201,168,76,0.05); }
+
+  .upload-icon {
+    width: 56px; height: 56px;
+    border-radius: 50%;
+    background: rgba(201,168,76,0.1);
+    border: 1px solid rgba(201,168,76,0.3);
+    display: flex; align-items: center; justify-content: center;
+    margin: 0 auto 16px;
+    font-size: 24px;
+  }
+
+  .upload-area h3 {
+    font-family: var(--font-display);
+    font-size: 1.3rem;
+    font-weight: 400;
+    color: var(--dark);
+    margin-bottom: 6px;
+  }
+  .upload-area p { font-size: 13px; color: var(--muted); }
+  .upload-area input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+
+  /* Preview */
+  #preview-container {
+    display: none;
+    text-align: center;
+    margin-top: 20px;
+  }
+  #preview-img {
+    width: 120px; height: 120px;
+    border-radius: 50%;
+    object-fit: cover;
+    border: 3px solid var(--gold);
+    box-shadow: 0 0 0 6px rgba(201,168,76,0.12);
+  }
+  #preview-name {
+    margin-top: 10px;
+    font-size: 13px;
+    color: var(--muted);
+  }
+
+  /* ── Gender Selector ── */
+  .gender-section { margin-top: 28px; }
+  .gender-section label {
+    display: block;
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 12px;
+  }
+
+  .gender-toggle {
+    display: inline-flex;
+    background: var(--cream);
+    border: 1px solid var(--border);
+    border-radius: 50px;
+    padding: 4px;
+    gap: 4px;
+  }
+
+  .gender-toggle button {
+    font-family: var(--font-body);
+    font-size: 14px;
+    font-weight: 400;
+    padding: 9px 28px;
+    border-radius: 40px;
+    border: none;
+    cursor: pointer;
+    background: transparent;
+    color: var(--muted);
+    transition: all 0.2s;
+    letter-spacing: 0.02em;
+  }
+  .gender-toggle button.active {
+    background: var(--dark);
+    color: white;
+  }
+  .gender-toggle button:hover:not(.active) { color: var(--dark); }
+
+  /* ── Analyze Button ── */
+  .analyze-btn {
+    display: block;
+    width: 100%;
+    margin-top: 32px;
+    padding: 16px;
+    background: linear-gradient(135deg, #2E2924 0%, #1A1612 100%);
+    color: white;
+    border: none;
+    border-radius: 50px;
+    font-family: var(--font-body);
+    font-size: 14px;
+    font-weight: 500;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: all 0.25s;
+    position: relative;
+    overflow: hidden;
+  }
+  .analyze-btn::after {
+    content: '';
+    position: absolute;
+    inset: 1px;
+    border-radius: 50px;
+    border: 1px solid rgba(201,168,76,0.2);
+    pointer-events: none;
+  }
+  .analyze-btn:hover { transform: translateY(-1px); box-shadow: 0 8px 24px rgba(0,0,0,0.2); }
+  .analyze-btn:active { transform: translateY(0); }
+  .analyze-btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+
+  /* ── Loading ── */
+  .loading {
+    display: none;
+    text-align: center;
+    padding: 60px 24px;
+  }
+  .loading-ring {
+    width: 48px; height: 48px;
+    border: 2px solid var(--border);
+    border-top-color: var(--gold);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+    margin: 0 auto 20px;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .loading p {
+    font-family: var(--font-display);
+    font-size: 1.1rem;
+    font-weight: 300;
+    color: var(--muted);
+    font-style: italic;
+  }
+
+  /* ── Results ── */
+  #results { display: none; animation: fadeUp 0.5s ease; }
+  @keyframes fadeUp { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: translateY(0); } }
+
+  .results-header {
+    text-align: center;
+    padding: 40px 24px 32px;
+  }
+  .results-header h2 {
+    font-family: var(--font-display);
+    font-size: clamp(1.6rem, 3vw, 2.4rem);
+    font-weight: 300;
+    color: var(--dark);
+  }
+
+  .tone-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    background: white;
+    border: 1px solid var(--border-soft);
+    border-radius: 50px;
+    padding: 8px 20px 8px 10px;
+    margin-top: 16px;
+    box-shadow: 0 2px 12px rgba(0,0,0,0.05);
+  }
+  .tone-swatch {
+    width: 28px; height: 28px;
+    border-radius: 50%;
+    border: 2px solid rgba(0,0,0,0.08);
+    flex-shrink: 0;
+  }
+  .tone-badge span { font-size: 13px; color: var(--dark); font-weight: 400; }
+  .tone-badge .undertone-tag {
+    background: var(--cream);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 2px 10px;
+    font-size: 11px;
+    color: var(--muted);
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+  }
+
+  /* ── Section Cards ── */
+  .section-card {
+    background: white;
+    border: 1px solid var(--border-soft);
+    border-radius: var(--radius);
+    padding: 32px;
+    margin-bottom: 20px;
+    box-shadow: 0 2px 20px rgba(0,0,0,0.03);
+  }
+
+  .section-title {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 24px;
+  }
+  .section-title .icon {
+    width: 32px; height: 32px;
+    border-radius: 8px;
+    background: rgba(201,168,76,0.1);
+    border: 1px solid rgba(201,168,76,0.2);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 15px;
+  }
+  .section-title h3 {
+    font-family: var(--font-display);
+    font-size: 1.25rem;
+    font-weight: 400;
+    color: var(--dark);
+  }
+
+  /* ── Color Palette Grid ── */
+  .palette-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(90px, 1fr));
+    gap: 12px;
+  }
+
+  .color-swatch-btn {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    background: none;
+    border: none;
+    cursor: pointer;
+    padding: 0;
+    transition: transform 0.2s;
+  }
+  .color-swatch-btn:hover { transform: translateY(-3px); }
+
+  .swatch-circle {
+    width: 64px; height: 64px;
+    border-radius: 50%;
+    border: 3px solid white;
+    box-shadow: 0 2px 12px rgba(0,0,0,0.12), 0 0 0 1px rgba(0,0,0,0.05);
+    transition: all 0.2s;
+    position: relative;
+  }
+  .color-swatch-btn:hover .swatch-circle {
+    box-shadow: 0 6px 20px rgba(0,0,0,0.2), 0 0 0 2px var(--gold);
+  }
+
+  .swatch-name {
+    font-size: 11px;
+    color: var(--muted);
+    text-align: center;
+    line-height: 1.3;
+    font-weight: 400;
+  }
+
+  /* Avoid colors */
+  .avoid-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(80px, 1fr));
+    gap: 10px;
+  }
+  .avoid-swatch {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    opacity: 0.7;
+  }
+  .avoid-circle {
+    width: 52px; height: 52px;
+    border-radius: 50%;
+    border: 2px solid rgba(0,0,0,0.06);
+    position: relative;
+  }
+  .avoid-circle::after {
+    content: '✕';
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 18px;
+    color: rgba(0,0,0,0.35);
+    background: rgba(255,255,255,0.5);
+    border-radius: 50%;
+  }
+  .avoid-swatch span { font-size: 10px; color: var(--muted); text-align: center; }
+
+  /* ── Jewelry Section ── */
+  .jewelry-metals {
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-bottom: 16px;
+  }
+  .metal-chip {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: var(--cream);
+    border: 1px solid var(--border-soft);
+    border-radius: 50px;
+    padding: 8px 16px 8px 10px;
+  }
+  .metal-dot {
+    width: 20px; height: 20px;
+    border-radius: 50%;
+    border: 2px solid rgba(0,0,0,0.08);
+  }
+  .metal-chip span { font-size: 13px; color: var(--dark); }
+  .jewelry-avoid { font-size: 13px; color: var(--muted); margin-top: 8px; }
+  .jewelry-note { font-size: 13px; color: var(--muted); margin-top: 12px; font-style: italic; }
+
+  /* ── Shopping Modal ── */
+  .modal-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(26,22,18,0.7);
+    z-index: 1000;
+    backdrop-filter: blur(4px);
+    align-items: flex-end;
+    justify-content: center;
+  }
+  .modal-overlay.open { display: flex; }
+
+  .modal {
+    background: white;
+    border-radius: 24px 24px 0 0;
+    padding: 32px 28px 40px;
+    width: 100%;
+    max-width: 500px;
+    animation: slideUp 0.3s cubic-bezier(0.32,0.72,0,1);
+    position: relative;
+  }
+  @keyframes slideUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
+
+  .modal-handle {
+    width: 36px; height: 4px;
+    background: var(--border-soft);
+    border-radius: 2px;
+    margin: 0 auto 24px;
+  }
+
+  .modal-title {
+    font-family: var(--font-display);
+    font-size: 1.4rem;
+    font-weight: 400;
+    color: var(--dark);
+    margin-bottom: 6px;
+  }
+  .modal-subtitle { font-size: 13px; color: var(--muted); margin-bottom: 24px; }
+
+  .modal-color-preview {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 24px;
+    padding: 12px 16px;
+    background: var(--cream);
+    border-radius: 10px;
+  }
+  .modal-swatch { width: 32px; height: 32px; border-radius: 8px; border: 2px solid rgba(0,0,0,0.06); }
+  .modal-color-info span { font-size: 13px; color: var(--dark); font-weight: 500; }
+  .modal-color-info small { display: block; font-size: 11px; color: var(--muted); }
+
+  .category-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+
+  .category-btn {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 14px 16px;
+    background: var(--cream);
+    border: 1.5px solid transparent;
+    border-radius: 12px;
+    cursor: pointer;
+    transition: all 0.2s;
+    text-align: left;
+    font-family: var(--font-body);
+  }
+  .category-btn:hover {
+    border-color: var(--gold);
+    background: rgba(201,168,76,0.05);
+    transform: translateY(-1px);
+  }
+  .cat-icon { font-size: 22px; flex-shrink: 0; }
+  .cat-label { font-size: 13px; font-weight: 500; color: var(--dark); }
+  .cat-sub { font-size: 11px; color: var(--muted); display: block; }
+
+  .modal-close {
+    position: absolute;
+    top: 20px; right: 20px;
+    width: 32px; height: 32px;
+    border-radius: 50%;
+    border: 1px solid var(--border-soft);
+    background: var(--cream);
+    cursor: pointer;
+    font-size: 16px;
+    color: var(--muted);
+    display: flex; align-items: center; justify-content: center;
+    transition: all 0.2s;
+  }
+  .modal-close:hover { background: var(--dark); color: white; border-color: var(--dark); }
+
+  /* ── Toast ── */
+  .toast {
+    position: fixed;
+    bottom: 24px;
+    left: 50%;
+    transform: translateX(-50%) translateY(80px);
+    background: var(--dark);
+    color: white;
+    padding: 12px 24px;
+    border-radius: 50px;
+    font-size: 13px;
+    z-index: 9999;
+    transition: transform 0.3s cubic-bezier(0.32,0.72,0,1);
+    white-space: nowrap;
+  }
+  .toast.show { transform: translateX(-50%) translateY(0); }
+
+  /* ── Error ── */
+  .error-box {
+    display: none;
+    background: #FFF5F5;
+    border: 1px solid #FED7D7;
+    border-radius: 10px;
+    padding: 16px;
+    margin-top: 16px;
+    font-size: 13px;
+    color: #C53030;
+  }
+
+  /* ── Footer ── */
+  footer {
+    text-align: center;
+    padding: 48px 24px;
+    font-size: 12px;
+    color: var(--muted);
+    letter-spacing: 0.06em;
+  }
+
+  /* ── Responsive ── */
+  @media (max-width: 600px) {
+    .upload-card { padding: 24px; }
+    .section-card { padding: 24px; }
+    .palette-grid { grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); }
+    .modal { border-radius: 20px 20px 0 0; padding: 24px 20px 32px; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo-mark"></div>
+  <h1>Hue<em>Tone</em></h1>
+  <p>Personal Color Analysis · Find Your Palette</p>
+  <div class="gold-divider"></div>
+</header>
+
+<main class="container">
+
+  <!-- Upload Card -->
+  <div class="upload-card" id="upload-section">
+    <div class="upload-area" id="drop-zone">
+      <input type="file" id="file-input" accept="image/*">
+      <div class="upload-icon">📷</div>
+      <h3>Upload your photo</h3>
+      <p>Drag & drop or click to browse · JPG, PNG, WEBP</p>
+    </div>
+
+    <div id="preview-container">
+      <img id="preview-img" src="" alt="Preview">
+      <p id="preview-name"></p>
+    </div>
+
+    <div class="gender-section">
+      <label>I identify as</label>
+      <div class="gender-toggle">
+        <button id="btn-female" class="active" onclick="setGender('female')">👗 Female</button>
+        <button id="btn-male" onclick="setGender('male')">👔 Male</button>
+        <button id="btn-all" onclick="setGender('all')">🪩 All Styles</button>
+      </div>
+    </div>
+
+    <div class="error-box" id="error-box"></div>
+
+    <button class="analyze-btn" id="analyze-btn" onclick="analyzeImage()">
+      Analyze My Palette
+    </button>
+  </div>
+
+  <!-- Loading -->
+  <div class="loading" id="loading">
+    <div class="loading-ring"></div>
+    <p>Detecting your unique skin tone…</p>
+  </div>
+
+  <!-- Results -->
+  <div id="results">
+    <div class="results-header">
+      <h2>Your Personal Color Story</h2>
+      <div class="tone-badge" id="tone-badge">
+        <div class="tone-swatch" id="tone-swatch"></div>
+        <span id="tone-label"></span>
+        <span class="undertone-tag" id="undertone-tag"></span>
+      </div>
+    </div>
+
+    <!-- Recommended Colors -->
+    <div class="section-card">
+      <div class="section-title">
+        <div class="icon">✦</div>
+        <h3>Your Signature Palette</h3>
+      </div>
+      <p style="font-size:13px;color:var(--muted);margin-bottom:20px;">Click any color to shop for clothing in that shade.</p>
+      <div class="palette-grid" id="suitable-palette"></div>
+    </div>
+
+    <!-- Colors to Avoid -->
+    <div class="section-card">
+      <div class="section-title">
+        <div class="icon">✗</div>
+        <h3>Colors to Avoid</h3>
+      </div>
+      <p style="font-size:13px;color:var(--muted);margin-bottom:20px;">These shades may clash with your natural coloring.</p>
+      <div class="avoid-grid" id="avoid-palette"></div>
+    </div>
+
+    <!-- Jewelry -->
+    <div class="section-card">
+      <div class="section-title">
+        <div class="icon">◈</div>
+        <h3>Jewellery Recommendations</h3>
+      </div>
+      <div class="jewelry-metals" id="jewelry-metals"></div>
+      <div id="jewelry-avoid" class="jewelry-avoid"></div>
+      <div id="jewelry-note" class="jewelry-note"></div>
+    </div>
+
+    <!-- Analyze Again -->
+    <div style="text-align:center;padding:8px 0 40px;">
+      <button onclick="resetApp()" style="background:none;border:1px solid var(--border);border-radius:50px;padding:12px 32px;font-family:var(--font-body);font-size:13px;color:var(--muted);cursor:pointer;letter-spacing:0.05em;text-transform:uppercase;transition:all 0.2s;" onmouseover="this.style.borderColor='var(--gold)';this.style.color='var(--dark)'" onmouseout="this.style.borderColor='var(--border)';this.style.color='var(--muted)'">
+        Analyze Another Photo
+      </button>
+    </div>
+  </div>
+
+</main>
+
+<!-- Shopping Modal -->
+<div class="modal-overlay" id="modal-overlay" onclick="closeModal(event)">
+  <div class="modal" id="modal">
+    <div class="modal-handle"></div>
+    <button class="modal-close" onclick="closeModalBtn()">✕</button>
+    <div class="modal-title">Shop This Color</div>
+    <div class="modal-subtitle">Select a clothing category to browse on Amazon</div>
+    <div class="modal-color-preview">
+      <div class="modal-swatch" id="modal-swatch"></div>
+      <div class="modal-color-info">
+        <span id="modal-color-name"></span>
+        <small id="modal-color-hex"></small>
+      </div>
+    </div>
+    <div class="category-grid" id="category-grid"></div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<footer>
+  <p>HueTone · Color Analysis powered by computer vision</p>
+</footer>
+
+<script>
+  let selectedGender = 'female';
+  let selectedFile = null;
+  let currentColor = null;
+  const BACKEND_URL = 'http://localhost:5001';
+
+  const CATEGORIES = {
+    female: [
+      { id: 'tops', label: 'Tops', sub: 'blouses, t-shirts, kurti', icon: '👚', query: 'women tops' },
+      { id: 'dresses', label: 'Dresses', sub: 'casual to formal', icon: '👗', query: 'women dresses' },
+      { id: 'jackets', label: 'Jackets', sub: 'blazers & coats', icon: '🧥', query: 'women jackets' },
+      { id: 'jeans', label: 'Jeans', sub: 'trousers & pants', icon: '👖', query: 'women jeans' },
+      { id: 'sarees', label: 'Sarees', sub: 'ethnic wear', icon: '🥻', query: 'saree' },
+      { id: 'lehenga', label: 'Lehenga', sub: 'festive wear', icon: '✨', query: 'women lehenga' },
+    ],
+    male: [
+      { id: 'shirts', label: 'Shirts', sub: 'formal & casual', icon: '👔', query: 'men shirts' },
+      { id: 'tshirts', label: 'T-Shirts', sub: 'casual wear', icon: '👕', query: 'men t-shirts' },
+      { id: 'trousers', label: 'Trousers', sub: 'formal pants', icon: '👖', query: 'men trousers' },
+      { id: 'jackets', label: 'Jackets', sub: 'blazers & coats', icon: '🧥', query: 'men jackets' },
+      { id: 'suits', label: 'Suits', sub: 'formal wear', icon: '🤵', query: 'men suits' },
+      { id: 'kurta', label: 'Kurta', sub: 'ethnic wear', icon: '🎽', query: 'men kurta' },
+    ],
+    all: [
+      { id: 'shirts', label: 'Men Shirts', sub: 'formal & casual', icon: '👔', query: 'men shirts' },
+      { id: 'tshirts', label: 'Men T-Shirts', sub: 'casual wear', icon: '👕', query: 'men t-shirts' },
+      { id: 'trousers', label: 'Men Trousers', sub: 'formal pants', icon: '👖', query: 'men trousers' },
+      { id: 'kurta', label: 'Men Kurta', sub: 'ethnic wear', icon: '🎽', query: 'men kurta' },
+
+      { id: 'tops', label: 'Women Tops', sub: 'blouses & t-shirts', icon: '👚', query: 'women tops' },
+      { id: 'dresses', label: 'Women Dresses', sub: 'casual to formal', icon: '👗', query: 'women dresses' },
+      { id: 'jeans', label: 'Women Jeans', sub: 'trousers & pants', icon: '👖', query: 'women jeans' },
+      { id: 'sarees', label: 'Sarees', sub: 'ethnic wear', icon: '🥻', query: 'saree' },
+      { id: 'lehenga', label: 'Lehenga', sub: 'festive wear', icon: '✨', query: 'women lehenga' },
+
+      { id: 'jackets-men', label: 'Men Jackets', sub: 'blazers & coats', icon: '🧥', query: 'men jackets' },
+      { id: 'jackets-women', label: 'Women Jackets', sub: 'blazers & coats', icon: '🧥', query: 'women jackets' }
+    ]
+  };
+  const JEWELRY_QUERIES = {
+  female: {
+    "Gold": "women gold jewelry",
+    "Silver": "women silver jewelry",
+    "Rose Gold": "women rose gold jewelry",
+    "Copper": "women copper jewelry",
+    "Bronze": "women bronze jewelry"
+  },
+
+  male: {
+    "Gold": "men gold bracelet ring chain",
+   "Silver": "men silver bracelet ring chain",
+   "Rose Gold": "men rose gold bracelet ring chain",
+   "Copper": "men copper bracelet ring",
+   "Bronze": "men bronze bracelet ring"
+  },
+
+  all: {
+    "Gold": "men women gold jewelry",
+    "Silver": "men women silver jewelry",
+    "Rose Gold": "men women rose gold jewelry",
+    "Copper": "men women copper jewelry",
+    "Bronze": "men women bronze jewelry"
+  }
+};
+
+  function setGender(g) {
+  selectedGender = g;
+
+  document.getElementById('btn-female').classList.toggle('active', g === 'female');
+  document.getElementById('btn-male').classList.toggle('active', g === 'male');
+  document.getElementById('btn-all').classList.toggle('active', g === 'all');
+}
+
+  const dropZone = document.getElementById('drop-zone');
+  const fileInput = document.getElementById('file-input');
+
+  dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('drag-over'); });
+  dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag-over'));
+  dropZone.addEventListener('drop', e => {
+    e.preventDefault();
+    dropZone.classList.remove('drag-over');
+    const f = e.dataTransfer.files[0];
+    if (f && f.type.startsWith('image/')) handleFile(f);
+  });
+
+  fileInput.addEventListener('change', e => {
+    if (e.target.files[0]) handleFile(e.target.files[0]);
+  });
+
+  function handleFile(file) {
+    selectedFile = file;
+    const reader = new FileReader();
+    reader.onload = ev => {
+      document.getElementById('preview-img').src = ev.target.result;
+      document.getElementById('preview-name').textContent = file.name;
+      document.getElementById('preview-container').style.display = 'block';
+    };
+    reader.readAsDataURL(file);
+    hideError();
+  }
+
+  function showError(msg) {
+    const el = document.getElementById('error-box');
+    el.textContent = msg;
+    el.style.display = 'block';
+  }
+  function hideError() { document.getElementById('error-box').style.display = 'none'; }
+
+  async function analyzeImage() {
+    if (!selectedFile) { showError('Please upload a photo first.'); return; }
+    hideError();
+
+    const reader = new FileReader();
+    reader.onload = async ev => {
+      document.getElementById('upload-section').style.display = 'none';
+      document.getElementById('loading').style.display = 'block';
+
+      try {
+        const resp = await fetch(`${BACKEND_URL}/analyze`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ image: ev.target.result, gender: selectedGender })
+        });
+
+        if (!resp.ok) throw new Error(`Server error ${resp.status}`);
+        const data = await resp.json();
+        if (data.error) throw new Error(data.error);
+
+        renderResults(data);
+      } catch (err) {
+        document.getElementById('loading').style.display = 'none';
+        document.getElementById('upload-section').style.display = 'block';
+        showError('Analysis failed: ' + err.message + '. Make sure the backend server is running.');
+      }
+    };
+    reader.readAsDataURL(selectedFile);
+  }
+
+  function renderResults(data) {
+    document.getElementById('loading').style.display = 'none';
+
+    // Tone badge
+    document.getElementById('tone-swatch').style.background = data.skin_hex;
+    document.getElementById('tone-label').textContent = data.skin_tone_label;
+    document.getElementById('undertone-tag').textContent = data.undertone_label;
+
+    // Suitable palette
+    const suitableGrid = document.getElementById('suitable-palette');
+    suitableGrid.innerHTML = '';
+    data.suitable_colors.forEach(c => {
+      const btn = document.createElement('button');
+      btn.className = 'color-swatch-btn';
+      btn.onclick = () => openShoppingModal(c);
+      btn.innerHTML = `
+        <div class="swatch-circle" style="background:${c.hex}"></div>
+        <span class="swatch-name">${c.name}</span>
+      `;
+      suitableGrid.appendChild(btn);
+    });
+
+    // Avoid palette
+    const avoidGrid = document.getElementById('avoid-palette');
+    avoidGrid.innerHTML = '';
+    data.avoid_colors.forEach(c => {
+      const div = document.createElement('div');
+      div.className = 'avoid-swatch';
+      div.innerHTML = `
+        <div class="avoid-circle" style="background:${c.hex}"></div>
+        <span>${c.name}</span>
+      `;
+      avoidGrid.appendChild(div);
+    });
+
+    // Jewelry
+    const metalsEl = document.getElementById('jewelry-metals');
+    metalsEl.innerHTML = '';
+    const j = data.jewelry;
+    (j.colors || []).forEach((color, i) => {
+  const chip = document.createElement('div');
+  chip.className = 'metal-chip';
+
+  chip.innerHTML = `
+      <div class="metal-dot" style="background:${color}"></div>
+      <span>${j.names[i]}</span>
+  `;
+
+  chip.style.cursor = "pointer";
+
+  chip.onclick = () => {
+      openJewelryAmazon(j.names[i]);
+  };
+
+  metalsEl.appendChild(chip);
+});
+    document.getElementById('jewelry-avoid').innerHTML = j.avoid ? `<strong>Avoid:</strong> ${j.avoid}` : '';
+    document.getElementById('jewelry-note').textContent = data.gender_info?.jewelry_note || '';
+
+    document.getElementById('results').style.display = 'block';
+    document.getElementById('results').scrollIntoView({ behavior: 'smooth' });
+  }
+
+  function openShoppingModal(color) {
+    currentColor = color;
+    document.getElementById('modal-swatch').style.background = color.hex;
+    document.getElementById('modal-color-name').textContent = color.name;
+    document.getElementById('modal-color-hex').textContent = color.hex.toUpperCase();
+
+    const grid = document.getElementById('category-grid');
+    grid.innerHTML = '';
+    const cats = CATEGORIES[selectedGender] || CATEGORIES.female;
+    cats.forEach(cat => {
+      const btn = document.createElement('button');
+      btn.className = 'category-btn';
+      btn.onclick = () => shopOnAmazon(color, cat);
+      btn.innerHTML = `
+        <span class="cat-icon">${cat.icon}</span>
+        <div>
+          <div class="cat-label">${cat.label}</div>
+          <span class="cat-sub">${cat.sub}</span>
+        </div>
+      `;
+      grid.appendChild(btn);
+    });
+
+    document.getElementById('modal-overlay').classList.add('open');
+  }
+
+  function shopOnAmazon(color, cat) {
+    const colorName = encodeURIComponent(color.name);
+    const categoryQuery = encodeURIComponent(cat.query);
+    const query = `${colorName}+${categoryQuery}`;
+    const url = `https://www.amazon.in/s?k=${query}`;
+    window.open(url, '_blank');
+    showToast(`Opening Amazon for ${color.name} ${cat.label}…`);
+    closeModalBtn();
+  }
+  function openJewelryAmazon(colorName) {
+
+const gender = selectedGender || "all";
+
+const searchQuery =
+    JEWELRY_QUERIES[gender][colorName] ||
+    `${colorName} jewelry`;
+
+const url =
+    `https://www.amazon.in/s?k=${encodeURIComponent(searchQuery)}`;
+
+window.open(url, "_blank");
+
+showToast(`Opening Amazon for ${searchQuery}...`);
+}
+
+
+
+
+
+  function closeModal(e) {
+    if (e.target === document.getElementById('modal-overlay')) closeModalBtn();
+  }
+  function closeModalBtn() {
+    document.getElementById('modal-overlay').classList.remove('open');
+  }
+
+  function showToast(msg) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    setTimeout(() => t.classList.remove('show'), 3000);
+  }
+
+  function resetApp() {
+    selectedFile = null;
+    document.getElementById('results').style.display = 'none';
+    document.getElementById('preview-container').style.display = 'none';
+    document.getElementById('upload-section').style.display = 'block';
+    document.getElementById('preview-img').src = '';
+    document.getElementById('file-input').value = '';
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+</script>
+</body>
+</html>

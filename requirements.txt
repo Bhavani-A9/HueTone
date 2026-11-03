@@ -1,0 +1,23 @@
+# ── Core web ──
+flask==3.0.0
+flask-cors==4.0.0
+
+# ── Image processing ──
+opencv-python==4.8.1.78
+numpy==1.26.2
+Pillow==10.1.0
+
+# ── Layer 1: MediaPipe Face Mesh ──
+mediapipe==0.10.21
+
+# ── Layer 2: scikit-learn (Monk Skin Tone classifier) ──
+scikit-learn==1.4.0
+pandas==2.1.4
+joblib==1.3.2
+
+# ── Layer 3: PyTorch U-Net segmentation ──
+# CPU-only install (smaller download). For GPU remove --index-url line.
+torch==2.2.0
+torchvision==0.17.0
+# Install with:
+#   pip install torch==2.2.0 torchvision==0.17.0 --index-url https://download.pytorch.org/whl/cpu
